@@ -40,7 +40,9 @@ vec3 glowAt(vec3 P, vec3 N, float wrap){                      // red light from 
     float a = (atan(P.z - g.z, P.x - g.x) / 6.2831853 + 1.) * 16., k = fract(a), w = mix(wallAt(i, floor(a)), wallAt(i, floor(a) + 1.), k), h = length(P.xz - g.xz); s += uGlowC * g.w * nl * f * f / (d2 + .30) * smoothstep(w + .75, w + .25, h); }
   return s; }
 vec4 finish(vec3 c){
-  c *= uTint * uAll;
+  // along the edge of a thin shape a chip can guess a colour that is below nothing or without end, and one such pixel can put out a whole picture.
+  // the constant goes first: then even one that is not a number comes out as black
+  c = min(vec3(64.), max(vec3(0.), c * uTint * uAll));
   if (uOut == 0) return vec4(c, 1.);
   c = aces(c * uExp * 1.35);
   c = toSRGB(c); float l = dot(c, vec3(.299, .587, .114)); c = mix(vec3(l), c, uSat);
@@ -53,7 +55,7 @@ vec4 finish(vec3 c){
 const VERT = /* glsl */`
 in vec4 tan; in vec2 lmuv; in vec3 tint; in vec3 vl; in vec3 vl1;
 uniform vec4 uG; uniform float uRV, uTime, uWind; uniform vec3 uAmb[6];
-out vec3 vP, vN, vT, vC, vL; out vec2 vUv, vUv1;
+out vec3 vP, vN, vT; centroid out vec3 vC, vL; out vec2 vUv; centroid out vec2 vUv1;
 void main(){
   vec4 w = modelMatrix * vec4(position, 1.);
 #ifdef LEAF
@@ -70,7 +72,7 @@ void main(){
 `;
 const FRAG = /* glsl */`
 ${COMMON}
-in vec3 vP, vN, vT, vC, vL; in vec2 vUv, vUv1; out vec4 o;
+in vec3 vP, vN, vT; centroid in vec3 vC, vL; in vec2 vUv; centroid in vec2 vUv1; out vec4 o;
 uniform sampler2D tA, tN, tLM, tG, tDir, tCaus; uniform samplerCube tEnv; uniform vec3 uAmb[6]; uniform vec3 uBoxLo, uBoxHi, uBoxC;
 uniform float uR, uRG, uNS, uGloss, uSpec, uEnvK, uMetal, uOpac; uniform vec2 uRough;
 const vec3 B0 = vec3(.816497, 0., .577350), B1 = vec3(-.408248, .707107, .577350), B2 = vec3(-.408248, -.707107, .577350);
@@ -133,7 +135,7 @@ void main(){
 `;
 const FRAG_EMIS = /* glsl */`
 ${COMMON}
-in vec3 vP, vN, vT, vC, vL; in vec2 vUv, vUv1; out vec4 o; uniform sampler2D tA; uniform float uGrp;
+in vec3 vP, vN, vT; centroid in vec3 vC, vL; in vec2 vUv; centroid in vec2 vUv1; out vec4 o; uniform sampler2D tA; uniform float uGrp;
 void main(){ vec3 t = texture(tA, vUv).rgb; float k = uGrp > .5 ? uG.x : 1.; vec3 V = normalize(cameraPosition - vP); float nv = abs(dot(V, normalize(vN)));
   vec3 c = t * vC * uEmis * k * mix(.45, 1., smoothstep(.02, .5, nv)) + (t * .35 + .4) * vL * .8 + t * .3 * glowAt(vP, normalize(vN), .4); o = finish(fogIt(c, vP, cameraPosition)); }
 `;
