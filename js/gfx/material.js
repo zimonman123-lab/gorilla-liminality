@@ -8,7 +8,7 @@ export const U = {                       // shared by every material
   uFogC: { value: new THREE.Color(0, 0, 0) }, uFogD: { value: 0 }, uFogH: { value: new THREE.Vector4(0, 0, 0, 0) }, // floor y, falloff, density, -
   uLampP: { value: new THREE.Vector3() }, uLampD: { value: new THREE.Vector3(0, 0, -1) }, uLampC: { value: new THREE.Color(0, 0, 0) }, uLampA: { value: new THREE.Vector2(.80, .95) },
   uG: { value: new THREE.Vector4(1, 1, 1, 1) },            // light group intensity
-  uAll: { value: 1 }, uEmis: { value: 9 }, uVig: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uSat: { value: 1 }, uTint: { value: new THREE.Color(1, 1, 1) }, uFade: { value: 1 },
+  uAll: { value: 1 }, uEmis: { value: 9 }, uVig: { value: 0 }, uRes: { value: new THREE.Vector3(1, 1, 1e9) }, uEye: { value: [0, 1].map(() => new THREE.Vector4(1, 1, 0, 0)) }, uSat: { value: 1 }, uTint: { value: new THREE.Color(1, 1, 1) }, uFade: { value: 1 },
   uWater: { value: new THREE.Vector4(-999, 0, 0, 0) }, uWaterC: { value: new THREE.Color(.05, .30, .32) }, uWaterA: { value: new THREE.Vector3(.45, .10, .085) }, tCaus: { value: null }, uCaus: { value: 0 }, uDrop: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, -99, 0)) },
   uGlow: { value: Array.from({ length: 3 }, () => new THREE.Vector4(0, -99, 0, 0)) },   // whoever is it lights up the room: xyz, strength
   uWall: { value: Array.from({ length: 12 }, () => new THREE.Vector4(9, 9, 9, 9)) },    // how far each glow reaches before a wall, in 16 directions
@@ -17,7 +17,7 @@ export const U = {                       // shared by every material
 
 export const COMMON = /* glsl */`
 precision highp float; precision highp int;
-uniform float uTime, uExp, uGrain, uFogD, uVig, uAll, uEmis, uSat, uFade, uCaus; uniform int uOut; uniform vec3 uFogC, uLampP, uLampD, uLampC, uWaterC, uWaterA, uTint; uniform vec2 uLampA, uRes; uniform vec4 uG, uFogH, uWater, uGlow[3], uWall[12]; uniform vec3 uGlowC;
+uniform float uTime, uExp, uGrain, uFogD, uVig, uAll, uEmis, uSat, uFade, uCaus; uniform int uOut; uniform vec3 uFogC, uLampP, uLampD, uLampC, uWaterC, uWaterA, uTint; uniform vec2 uLampA; uniform vec3 uRes; uniform vec4 uEye[2]; uniform vec4 uG, uFogH, uWater, uGlow[3], uWall[12]; uniform vec3 uGlowC;
 float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec3 aces(vec3 v){
   v = mat3(.59719,.07600,.02840, .35458,.90834,.13383, .04823,.01566,.83777) * v;
@@ -45,7 +45,8 @@ vec4 finish(vec3 c){
   c = aces(c * uExp * 1.35);
   c = toSRGB(c); float l = dot(c, vec3(.299, .587, .114)); c = mix(vec3(l), c, uSat);
   c += (hash(gl_FragCoord.xy + fract(uTime * 7.13) * 911.) - .5) * uGrain * (1.15 - l);
-  if (uVig > 0.) { vec2 q = gl_FragCoord.xy / uRes; q.x = fract(q.x * 2.); float r = length(q - .5) * 2.; c *= 1. - smoothstep(1.25 - uVig * .95, 1.5 - uVig * .95, r); }
+  // the comfort shade is a hole straight ahead, and the same hole for both eyes. their lenses are lopsided in opposite ways, so it is measured in directions, not across the picture
+  if (uVig > 0.) { bool R = gl_FragCoord.x > uRes.z; vec4 e = R ? uEye[1] : uEye[0]; float r = length((vec2(gl_FragCoord.x - (R ? uRes.z : 0.), gl_FragCoord.y) / uRes.xy * 2. - 1. + e.zw) / e.xy); c *= 1. - smoothstep(1.25 - uVig * .95, 1.5 - uVig * .95, r); }
   return vec4(c * uFade, 1.); }
 `;
 
