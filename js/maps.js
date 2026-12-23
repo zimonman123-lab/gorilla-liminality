@@ -39,7 +39,7 @@ export const MAPS = {
     step(g, dt) { const e = g.eye, v = g.vel.y; g.floors(e.y); g.tower(e.y); if (g.gate) { g.gate.position.y = 24.79 + g.rel(26, e.y) - 26; g.gate.scale.x += ((g.liftT ? 1 : .10) - g.gate.scale.x) * (1 - Math.exp(-dt * 6)); g.extra.ambient(_p.set(6.2, 26, 0), g.gate.material.uniforms.uAmb.value, 1); } const f = clamp((-v - 7) / 16, 0, 1); if (Math.abs(f - (g.gust || 0)) > .03) { g.gust = f; g.snd.loop('wind', .12 + f * .8, .15); } } },
 
   // ---------------------------------------------------------------- foam, nets and a ball pit, after closing
-  play: { n: 'Play Place', beast: 'pitboss', mb: 6.8, floor: '3', about: 'Foam, nets and a ball pit, after closing', level: 'play', dirty: 'fl', room: 'play', tones: { playm: .26, drone: .22 }, dust: 1, look: { key: .17, bloom: .06, maxE: 3.4 }, emis: 7, start: V(-10.7, 0, -9.2), face: V(-3.8, 0, -1.9),
+  play: { n: 'Play Place', beast: 'pitboss', mb: 7.1, floor: '3', about: 'Foam, nets and a ball pit, after closing', level: 'play', dirty: 'fl', room: 'play', tones: { playm: .26, drone: .22 }, dust: 1, look: { key: .17, bloom: .06, maxE: 3.4 }, emis: 7, start: V(-10.7, 0, -9.2), face: V(-3.8, 0, -1.9),
     ways: [{ lo: [15.4, -8, -7.2], hi: [20, 3, -4], to: 'enclosure', snd: 'mouth' }],
     async set(g) { for (const [x, y, z, c] of [[-6.6, .3, 5.2, [1, .25, .2]], [-8.2, .3, 7.0, [.2, .45, 1]], [-7.4, .3, 6.2, [1, .85, .2]], [-5.8, .3, 7.4, [.25, .8, .3]]]) await g.put('pitball', x, y, z, 0, c); await g.put('cube', -3.2, 0, -8.6, .4); await g.put('cyl', 1.0, 0, -8.8, .2); },
     step() {} },
@@ -52,7 +52,7 @@ export const MAPS = {
 
   // ---------------------------------------------------------------- outside, if that is what this is
   forest: { n: 'Outside', mb: 8.6, floor: 'G', about: 'If that is what this is', level: 'forest', room: 'outside', tones: { forest: .75, wind: .1 }, dust: 1, look: { key: .19, sat: 1.05, bloom: .09 }, emis: 5, fog: [.011, [.30, .27, .22]], climbWood: true, start: V(1, -.56, 17.2), face: V(1, 0, 0),
-    ways: [{ lo: [0, -2, 18.75], hi: [2, 3, 20.5], to: 'lobby', snd: 'door' }], async set() {},
+    ways: [{ lo: [0, -2, 18.75], hi: [2, 1.7, 20.5], to: 'lobby', snd: 'door' }], async set() {},
     step(g, dt) { g.snd.room(g.eye.z > 14.8 ? 'shaft' : 'outside'); g.birds = (g.birds ?? 2) - dt; if (g.birds < 0) { g.birds = rnd(1.5, 6.5); g.snd.play('bird', { p: V(g.eye.x + rnd(-17, 17), rnd(5, 12), g.eye.z - Math.random() * 26), v: rnd(.3, .7), ref: 6 }); } } } };
 export { sign };
 const _p = V();

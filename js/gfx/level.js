@@ -22,7 +22,7 @@ function halves(s) { const a = new Uint16Array(bytes(s).buffer), o = new Float32
 // how each named surface is shaded. normalScale, roughness remap, reflection strength
 export const LOOK = {
   wallpaper: { normalScale: 1.0, spec: .8 }, carpet: { normalScale: 1.15, spec: .35 }, ceiltile: { normalScale: 1, spec: .25 }, paint: { normalScale: .6, spec: 1 },
-  pooltile: { normalScale: .55, env: 1, spec: .5 }, concrete: { spec: .5 }, rock: { spec: .4 }, vinyl: { env: 1, normalScale: .5 }, terrazzo: { env: 1, normalScale: .4 }, foam: { spec: .5 }, wood: { spec: .7 }, hotel: { normalScale: 1.1, spec: .3 }, mulch: { normalScale: 1.2, spec: .2 }, forest: { normalScale: 1.2, spec: .3 }, bark: { normalScale: 1.2, spec: .3 }, mural: { normalScale: .5, spec: .5 }, leaves: { leaf: 1, spec: .25 },
+  pooltile: { normalScale: .55, env: 1, spec: .5 }, concrete: { spec: .5 }, rock: { spec: .4, side: THREE.DoubleSide }, vinyl: { env: 1, normalScale: .5 }, terrazzo: { env: 1, normalScale: .4 }, foam: { spec: .5 }, wood: { spec: .7 }, hotel: { normalScale: 1.1, spec: .3 }, mulch: { normalScale: 1.2, spec: .2 }, forest: { normalScale: 1.2, spec: .3 }, bark: { normalScale: 1.2, spec: .3 }, mural: { normalScale: .5, spec: .5 }, leaves: { leaf: 1, spec: .25 },
 };
 
 export class Level {
@@ -37,7 +37,7 @@ export class Level {
       const glow = m.tag.startsWith('em') || m.tag.startsWith('sky'); const k = [m.mat, m.lit, m.probe, glow ? m.tag : ''].join('|'); if (cache.has(k)) return cache.get(k);
       const L = LOOK[m.mat] || {}; let M;
       if (glow) M = emissive(T[m.mat].a, m.tag.startsWith('em_'));
-      else M = baked({ ...L, env: null, albedo: T[m.mat].a, normal: T[m.mat].n, lm: m.lit === 'l' ? lm : null, dir: m.lit === 'l' ? dir : null, grp: m.lit === 'l' ? grp : null, range: J.range, rangeG: g?.range, rangeV: J.vrange, box: J.refl[m.probe], caus: !!J.meta.water && (m.mat === 'pooltile' || J.meta.caustics) });
+      else M = baked({ ...L, side: J.meta.two?.includes(m.mat) ? THREE.DoubleSide : L.side, env: null, albedo: T[m.mat].a, normal: T[m.mat].n, lm: m.lit === 'l' ? lm : null, dir: m.lit === 'l' ? dir : null, grp: m.lit === 'l' ? grp : null, range: J.range, rangeG: g?.range, rangeV: J.vrange, box: J.refl[m.probe], caus: !!J.meta.water && (m.mat === 'pooltile' || J.meta.caustics) });
       M.userData = { glossy: !!L.env, probe: m.probe }; cache.set(k, M); this.mats.push(M); return M; };
     for (const m of J.meshes) {
       if (m.tag === 'dyncol') continue;                      // only there to be climbed
