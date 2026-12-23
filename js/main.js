@@ -29,6 +29,8 @@ import { Converse } from './talk/converse.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), UP = V(0, 1, 0); const { clamp, lerp } = THREE.MathUtils, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), rnd = (a, b) => a + Math.random() * (b - a);
 const store = { get(k, d) { try { const s = localStorage.getItem('gl.' + k); return s === null ? d : JSON.parse(s); } catch { return d; } }, set(k, v) { try { localStorage.setItem('gl.' + k, JSON.stringify(v)); } catch { } } };
 const SURFSND = { rope: 'net', rail: 'metal', ceil: 'wall', slick: 'foam' }, yawTo = (a, b) => Math.atan2(-(b.x - a.x), -(b.z - a.z)), MAXBOTS = 9;
+// when the lights blink as a round starts: from, to, how bright
+const BLINKS = [[0, .07, .18], [.31, .38, .08], [.66, .78, .3]];
 export const DEFAULTS = { vol: .75, sens: 1, inv: 0, film: .45, bright: 1, sway: 1, quality: 'auto', flick: 1, turn: '45', shade: 1, stick: 1, easy: 0, names: 1, mode: 0, bots: 5, skill: 1, name: '', fur: 0, hat: 0, voice: 1, caps: 1, gab: 1, ai: 1, mic: 2 };
 
 class Game {
@@ -76,7 +78,7 @@ class Game {
   seat(o, lo, hi) { const i = this.spot(lo, hi); this.nav.put(i, this.eye.y, _a); _a.y += .03; o.bot.place(_a, Math.random() * 6.28); o.node = i; o.monk.lost = true; o.monk.lp.copy(o.p); }
   // nothing solid between two points
   clear(a, b, off = .25) { _l0.copy(a); _l1.set(b.x, this.rel(b.y, a.y), b.z).sub(_l0); const L = _l1.length(); if (L < .05) return true; return !this.world.ray(_l0, _l1.multiplyScalar(1 / L), Math.max(.01, L - off), solid); }
-  place(p, yaw, pitch = 0) { this.flat.place(p, yaw, pitch); this.arms.place(p, yaw); this.eye.copy(p); this.release(0); this.release(1); this.fallT = 0; }
+  place(p, yaw, pitch = 0) { this.vrui.first = true; this.flat.place(p, yaw, pitch); this.arms.place(p, yaw); this.eye.copy(p); this.release(0); this.release(1); this.fallT = 0; }
   // where you come in. if somebody is standing there, the nearest place to it where nobody is
   enter(fell) {
     const M = this.M;
@@ -108,8 +110,9 @@ class Game {
     // have the next floor half loaded by the time you find the way out
     const nx = MAPS[this.M.ways[0].to]; clearTimeout(this.pf); this.pf = setTimeout(() => { prefetch(nx.level, 1, nx.dirty || ''); if (nx.extra) prefetch(nx.extra, 1); }, 9000); }
   async travel(to, o = {}) {
-    if (this.busy) return; this.busy = true; this.snd.pause(false); if (o.wait) await this.wait(o.wait); this.fadeTo(0, 5); await this.wait(.42); this.state = 'load'; this.fade.v = this.fade.to = 0; this.view.visible = false; this.loose(); this.net.going(to); const M = MAPS[to]; this.ui.touch(false); this.ui.loading(M); this.vrui.close(); this.vrui.title(M.n, 'Loading'); this.snd.tones({}, .5); await this.frames(3);
-    try { await this.build(to, b => this.ui.progress(b)); } catch (e) { console.error(e); this.busy = false; this.ui.fatal('This floor would not load.', 'Check the connection, then try again.', () => { this.ui.show(null); this.travel(to); }); return; }
+    if (this.busy) return; this.busy = true; this.snd.pause(false); if (o.wait) await this.wait(o.wait); this.fadeTo(0, 5); await this.wait(.42); this.state = 'load'; this.fade.v = this.fade.to = 0; this.view.visible = false; this.loose(); this.net.going(to); const M = MAPS[to]; this.ui.touch(false); this.ui.loading(M); this.vrui.close(); this.vrT = this.vrP = 0; this.vrui.title(M.n, 'Loading'); for (const o of this.people) if (o.monk) o.monk.ape.group.visible = o.monk.label.visible = o.monk.words.visible = false; this.snd.tones({}, .5); await this.frames(3);
+    const on = b => { const p = this.ui.progress(b); if (this.xr && p >= this.vrP + 5) { this.vrP = p; this.vrui.title(M.n, `Loading ${p}%`); } };
+    try { await this.build(to, on); } catch (e) { console.error(e); this.busy = false; const again = () => { this.ui.show(null); if (!this.xr) this.input.start(); this.travel(to); }; this.ui.fatal('This floor would not load.', 'Check the connection, then try again.', again); if (this.xr) { this.vrui.title(null); this.vrui.open('This floor would not load', [{ label: 'Check the connection first' }, { label: 'Try again', act: again }, { label: 'Leave VR', act: () => this.r.xr.getSession()?.end() }]); } return; }
     this.enter(o.fell); this.warm(); await this.frames(2); this.ui.loading(null); this.vrui.title(null); this.busy = false; this.begin(); }
   wait(t) { return this.fast ? Promise.resolve() : new Promise(r => setTimeout(r, t * 1000)); }
   frames(n) { return new Promise(r => { (this.waiters ||= []).push({ n, r }); }); }
@@ -235,7 +238,11 @@ class Game {
       case 'stroke': this.snd.play(sub || !wa ? 'swish' : 'splash', { ...o, v: clamp(v * .055, .05, .3) * vol, rate: .8, lp: 1400 }); if (wa && p.y > wa.y - .8) this.ripple(p.x, p.z, .25); break; case 'bonk': this.snd.play(n, { ...o, v: .5 * vol }); break; } }
   // ---------------------------------------------------------------- light
   updateLight(dt) {
-    const L = this.level; if (!L) return; this.power = damp(this.power, this.powerTo, this.powerTo ? 5 : 11, dt); let s = 1; if (this.strobe > 0) { this.strobe -= dt; if ((this.sT = (this.sT || 0) - dt) <= 0) { this.sT = rnd(.04, .13); this.sK = this.set.flick ? Math.random() < .5 ? rnd(.05, .35) : 1 : .72; if (this.sK < .3) this.snd.play('tick', { v: .25 }); } s = this.set.flick ? this.sK : lerp(1, this.sK, clamp(this.strobe * 2, 0, 1)); } U.uAll.value = lerp(this.set.flick ? .012 : .30, 1, this.power) * s;
+    const L = this.level; if (!L) return; this.power = damp(this.power, this.powerTo, this.powerTo ? 5 : 11, dt); let s = 1;
+    // the lights stutter as a round starts: three blinks and no more. faster flashing can bring on a seizure, and in a headset it fills your whole view
+    if (this.strobe > 0) { const t = 1.1 - this.strobe, b = BLINKS.find(b => t >= b[0] && t < b[1]); this.strobe -= dt; if (!this.set.flick) s = lerp(1, .72, clamp(this.strobe * 2, 0, 1)); else if (b) { s = this.xr ? Math.max(b[2], .4) : b[2]; if (b !== this.blink) this.snd.play('tick', { v: .25 }); } this.blink = b; }
+    // and they go out when it ends. with a headset on you can still see: black there looks like something broke
+    U.uAll.value = lerp(this.set.flick ? this.xr ? .13 : .012 : .30, 1, this.power) * s;
     const k = this.G = U.uG.value.x, A = this.view.amb; _a.copy(this.eye); _a.y -= .3; const X = this.extra, car = X && this.eye.x > 4.3 && this.eye.x < 7 && Math.abs(this.eye.z) < 1.4 && Math.abs(this.rel(this.eye.y, 26) - 26) < 1.4; (car ? X : L).ambient(_a, A, k); this.props.light(L, k); const lum = A.reduce((s, v) => s + v.x * .21 + v.y * .72 + v.z * .07, 0) / 6 * U.uAll.value; this.lum = lum;
     const S = this.shadows, W = this.world; S.begin(); if (this.view.g.visible) { for (const [p, q, s] of [[this.P.lp, this.P.lq, -1], [this.P.rp, this.P.rq, 1]]) { _b.set(s * .08, 0, 0).applyQuaternion(q).add(p); _b.y += .03; S.put(W, _b, .13, .62, .6); } _b.copy(this.eye); _b.y -= .25; S.put(W, _b, .36, .55, 1.6); }
     for (const o of this.people) { const m = o.monk; if (!m?.ape.group.visible || m.far > 15) continue; const y = m.y; _b.copy(m.P.hp); _b.y += y - .3; S.put(W, _b, .42, .6, 1.4); if (m.far > 9) continue; _b.copy(m.P.lp); _b.y += y + .06; S.put(W, _b, .14, .6, .5); _b.copy(m.P.rp); _b.y += y + .06; S.put(W, _b, .14, .6, .5); } for (const o of this.props.list) if (o.mesh.visible && o.p.distanceTo(this.eye) < 12) S.put(W, o.p, Math.min(.42, Math.max(o.h.x, o.h.z) * 1.05), .6, .9); S.end();

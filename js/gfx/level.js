@@ -6,12 +6,12 @@ const texCache = new Map(); let maxAniso = 4;
 export const setAniso = n => { maxAniso = Math.min(8, n); };
 const early = new Map(), grab = async u => { for (let k = 0; ; k++) try { const r = await fetch(u); if (!r.ok) throw new Error(`${u}: ${r.status}`); return await r.blob(); } catch (e) { if (k > 1) throw e; await new Promise(r => setTimeout(r, 500 * (k + 1))); } };
 const get = u => { const p = early.get(u) || grab(u); early.delete(u); return p; };
-// fetch the next map while this one is still being played
-export function prefetch(name, dir = 1, g = '') { for (const u of [`${name}.json`, `${name}_lm.jpg`, dir && `${name}_dir.jpg`, g && `${name}_lm_${g}.jpg`]) if (u && !early.has(`assets/levels/${u}`)) { const p = grab(`assets/levels/${u}`); p.catch(() => {}); early.set(`assets/levels/${u}`, p); } }
+// fetch the next map while this one is still being played. one that did not arrive is forgotten, so it is asked for again when it is needed
+export function prefetch(name, dir = 1, g = '') { for (const u of [`${name}.json`, `${name}_lm.jpg`, dir && `${name}_dir.jpg`, g && `${name}_lm_${g}.jpg`]) if (u && !early.has(`assets/levels/${u}`)) { const k = `assets/levels/${u}`, p = grab(k); early.set(k, p); p.catch(() => { if (early.get(k) === p) early.delete(k); }); } }
 async function bitmap(url, on) { const b = await get(url); on?.(b.size); return createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); }
 export function tex(name, srgb, on, ext = 'jpg') {
-  if (!texCache.has(name)) texCache.set(name, bitmap(`assets/tex/${name}.${ext}`, on).then(bm => {
-    const t = new THREE.Texture(bm); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = maxAniso; t.minFilter = THREE.LinearMipmapLinearFilter; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; }));
+  if (!texCache.has(name)) { const p = bitmap(`assets/tex/${name}.${ext}`, on).then(bm => {
+    const t = new THREE.Texture(bm); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = maxAniso; t.minFilter = THREE.LinearMipmapLinearFilter; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; }); texCache.set(name, p); p.catch(() => texCache.delete(name)); }
   return texCache.get(name);
 }
 async function lmTex(url, on) { const t = new THREE.Texture(await bitmap(url, on)); t.flipY = false; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }
