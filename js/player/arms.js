@@ -5,17 +5,19 @@ import { surfOf } from '../phys/world.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), UP = V(0, 1, 0); const clamp = THREE.MathUtils.clamp;
 export const HAND_R = .055, REST = .80;                          // resting eye height above the ground: a gorilla on all fours
+// how high its hands hold it up, how far they go from the shoulder, how much longer they may be than yours, and how far a hand may be from where it is held before it slips
+export const GORILLA = { rest: REST, far: 1.25, cap: 2.4, slip: 1 }, MONSTER = { rest: 1.10, far: 1.56, cap: 3.3, slip: 1.4 };
 const BALLS = [[0, 0, 0, .16], [0, -.27, 0, .22], [0, -.55, 0, .25]];
 
 export class ArmBody {
   constructor(world) {
-    this.W = world; this.rig = V(); this.yaw = 0; this.v = V(); this.head = V(); this.hq = Q(); this.first = true; this.g = 11.2; this.scale = 1.3; this.drop = .62; this.auto = true; this.R = Q(); this.chest = 0; this.grounded = false; this.water = null; this.sub = 0; this.air = 0; this.ev = []; this.hist = Array.from({ length: 24 }, () => ({ v: V(), t: -9 })); this.hi = 0; this.t = 0; this.free = 0; this.speedMul = 1; this.maxV = 9.2; this.stick = V(); this.ln = V(0, 1, 0); this.still = 0; this.frozen = false;
+    this.W = world; this.rig = V(); this.yaw = 0; this.v = V(); this.head = V(); this.hq = Q(); this.first = true; this.g = 11.2; this.scale = 1.3; this.drop = .62; this.auto = true; this.R = Q(); this.chest = 0; this.grounded = false; this.water = null; this.sub = 0; this.air = 0; this.ev = []; this.hist = Array.from({ length: 24 }, () => ({ v: V(), t: -9 })); this.hi = 0; this.t = 0; this.free = 0; this.speedMul = 1; this.maxV = 9.2; this.stick = V(); this.ln = V(0, 1, 0); this.still = 0; this.frozen = false; this.as = GORILLA;
     this.hands = [-1, 1].map(side => ({ side, p: V(), t: V(), q: Q(), lp: V(), n: V(0, 1, 0), s: 0, touch: false, hold: null, slip: false, sh: V(), wet: false, vel: V(), grip: 0, trig: 0, ok: false, gripped: false, was: false, ct: 0, skip: false, tPrev: V(), prop: null }));
   }
   place(p, yaw) { this.first = true; this.at = p.clone(); this.yaw0 = yaw; this.v.set(0, 0, 0); for (const h of this.hands) { h.touch = false; h.hold = null; } }
   turn(a) { const h = this.head.clone(); this.yaw += a; this.rig.sub(h).applyAxisAngle(UP, a).add(h); this.v.applyAxisAngle(UP, a); this.chest += a; for (const k of this.hands) { k.p.sub(h).applyAxisAngle(UP, a).add(h); if (k.touch || k.hold) { k.touch = false; k.hold = null; } } }
   // hands move as if your arms were longer, measured from the shoulder
-  reach(h, o, q) { const s = h.sh; s.set(h.side * .17, -.21, .04).applyAxisAngle(UP, this.chest); s.add(this.head); o.copy(h.lp).applyQuaternion(this.R).add(this.rig).sub(s).multiplyScalar(this.scale); const L = o.length(); if (L > 1.25) o.multiplyScalar(1.25 / L); return o.add(s); }
+  reach(h, o, q) { const s = h.sh; s.set(h.side * .17, -.21, .04).applyAxisAngle(UP, this.chest); s.add(this.head); o.copy(h.lp).applyQuaternion(this.R).add(this.rig).sub(s).multiplyScalar(this.scale); const L = o.length(), M = this.as.far; if (L > M) o.multiplyScalar(M / L); return o.add(s); }
   peak() { let sx = 0, sy = 0, sz = 0, w = 0, m = 0; for (const e of this.hist) if (this.t - e.t < .11) { const l = e.v.length(); m = Math.max(m, l); sx += e.v.x * l; sy += e.v.y * l; sz += e.v.z * l; w += l; } _pk.set(sx, sy, sz); if (w > 0) _pk.multiplyScalar(1 / w); _pk.max = m; return _pk; }
   // throw the body with what the hands did. only counts when they pushed it off something, never when they caught it
   launch(n) { const a = this.peak(), l = a.length(); if (l < .35 || a.dot(n) < -.15 * l) return false; const k = (1.16 + .62 * THREE.MathUtils.smoothstep(l, 1.3, 4.2)) * this.speedMul, s = Math.min(l * k, this.maxV); this.v.copy(a).multiplyScalar(s / l); if (s > 3.2) this.ev.push({ type: 'leap', v: s }); return true; }
@@ -30,7 +32,7 @@ export class ArmBody {
     // water
     const w = this.water = W.waterAt(this.head), was = this.sub; this.sub = w ? clamp((w.y - (this.head.y - .62)) / .55, 0, 1) : 0; if (this.sub > .3 && was <= .3 && this.v.y < -1.2) this.ev.push({ type: 'splash', v: -this.v.y });
     this.v.y -= this.g * (1 - this.sub * 1.03) * dt; if (this.sub > 0) { this.v.multiplyScalar(Math.exp(-dt * (.75 * this.sub + .10 * this.sub * this.v.length()))); }
-    for (const h of this.hands) { h.vel.copy(h.t).sub(h.tPrev).multiplyScalar(1 / dt); if (h.vel.length() > Math.max(11, .24 / dt)) { h.vel.set(0, 0, 0); if (!h.hold) { h.gone = h.touch; h.touch = false; h.p.copy(h.sh); W.sweep(h.p, h.t, HAND_R); h.skip = true; } }      // tracking hiccup, not a punch
+    for (const h of this.hands) { h.vel.copy(h.t).sub(h.tPrev).multiplyScalar(1 / dt); if (h.vel.length() > Math.max(11, .24 / dt) * this.as.slip) { h.vel.set(0, 0, 0); if (!h.hold) { h.gone = h.touch; h.touch = false; h.p.copy(h.sh); W.sweep(h.p, h.t, HAND_R); h.skip = true; } }      // tracking hiccup, not a punch
       const wet = w && h.t.y < w.y; if (wet && !h.wet && h.vel.y < -1) this.ev.push({ type: 'dip', v: -h.vel.y, p: h.t }); h.wet = !!wet; if (wet && !h.touch && !h.hold && this.sub > .2) { const s = h.vel.length(); if (s > .35) { const palm = Math.abs(_a.set(0, 1, 0).applyQuaternion(h.q).dot(h.vel) / s); this.v.addScaledVector(h.vel, -Math.min(s, 6) * dt * (.42 + .75 * palm) * this.speedMul); if (s > 1.6) this.ev.push({ type: 'stroke', v: s, side: h.side, p: h.t }); } } }
     // hands: where the body would carry them if nothing were in the way
     _d.copy(this.v).multiplyScalar(dt); let n = 0, vw = 0; _m.set(0, 0, 0); _vp.set(0, 0, 0); _nn.set(0, 0, 0); this.free = Math.max(0, this.free - dt);
@@ -44,7 +46,7 @@ export class ArmBody {
       const pk = this.peak(); if (pk.max > 2.7 && this.v.length() < pk.max * .52 && pk.dot(_nn) > .25 * pk.length() && !this.hands.some(h => h.hold)) { this.launch(_nn); this.free = .13; for (const h of this.hands) h.touch = false; for (const q of this.hist) q.t = -9; } }
     else { if (this.hands.some(h => h.was)) { this.launch(this.ln); for (const q of this.hist) q.t = -9; } if (this.grounded && !slip) { const f = Math.exp(-dt * 6); this.v.x *= f; this.v.z *= f; } this.air = this.grounded ? 0 : this.air + dt; }
     if (this.v.length() > 24) this.v.setLength(24);
-    for (const h of this.hands) { this.reach(h, h.t); h.tPrev.copy(h.t); if (h.touch || h.hold) { if (h.p.distanceTo(h.t) > (h.hold ? 1.1 : .62)) { h.touch = false; h.hold = null; h.p.copy(h.sh); W.sweep(h.p, h.t, HAND_R); } } else { if (h.p.distanceTo(h.t) > 1.5) h.p.copy(h.sh); W.sweep(h.p, h.t, HAND_R); } }
+    for (const h of this.hands) { this.reach(h, h.t); h.tPrev.copy(h.t); if (h.touch || h.hold) { if (h.p.distanceTo(h.t) > (h.hold ? 1.1 : .62) * this.as.slip) { h.touch = false; h.hold = null; h.p.copy(h.sh); W.sweep(h.p, h.t, HAND_R); } } else { if (h.p.distanceTo(h.t) > 1.5 * this.as.slip) h.p.copy(h.sh); W.sweep(h.p, h.t, HAND_R); } }
     this.calibrate(dt);
   }
   grab(h) {
@@ -71,7 +73,7 @@ export class ArmBody {
   calibrate(dt) {
     if (!this.auto || this.hands.some(h => !h.ok)) return; const y = Math.max(...this.hands.map(h => _a.copy(h.lp).applyQuaternion(this.R).add(this.rig).y - this.head.y)), d = clamp(-y, .36, .85); this.still = this.hands.every(h => h.vel.length() < .3) ? this.still + dt : 0;
     if (d > this.drop) this.drop += (d - this.drop) * Math.min(1, dt * 4); else if (this.still > 1 && this.air < .1) this.drop += (d - this.drop) * Math.min(1, dt * .9);      // arms at rest: that is as low as they go
-    const want = clamp((REST - .21 + .09) / Math.max(this.drop - .21, .15), 1.1, 2.4), moving = !this.hands.some(h => h.touch || h.hold); if (moving || this.still > 1) this.scale += (want - this.scale) * Math.min(1, dt * (moving ? .9 : .5)); }
+    const want = clamp((this.as.rest - .21 + .09) / Math.max(this.drop - .21, .15), 1.1, this.as.cap), moving = !this.hands.some(h => h.touch || h.hold); if (moving || this.still > 1) this.scale += (want - this.scale) * Math.min(1, dt * (moving ? .9 : .5)); }
 }
 export const yawOf = q => { _e.set(0, 0, -1).applyQuaternion(q); if (Math.abs(_e.y) > .93) { const s = -Math.sign(_e.y); _e.set(0, s, 0).applyQuaternion(q).multiplyScalar(-1); _e.multiplyScalar(-1); } return Math.atan2(-_e.x, -_e.z); };
 const _a = V(), _b = V(), _c = V(), _d = V(), _e = V(), _m = V(), _p = V(), _t = V(), _pk = V(), _vp = V(), _nn = V(), _q = Q(), _q3 = Q(), _M4 = new THREE.Matrix4(), PALM_ = V(.095, -.012, 0);

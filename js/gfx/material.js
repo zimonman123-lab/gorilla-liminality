@@ -12,12 +12,12 @@ export const U = {                       // shared by every material
   uWater: { value: new THREE.Vector4(-999, 0, 0, 0) }, uWaterC: { value: new THREE.Color(.05, .30, .32) }, uWaterA: { value: new THREE.Vector3(.45, .10, .085) }, tCaus: { value: null }, uCaus: { value: 0 }, uDrop: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, -99, 0)) },
   uGlow: { value: Array.from({ length: 3 }, () => new THREE.Vector4(0, -99, 0, 0)) },   // whoever is it lights up the room: xyz, strength
   uWall: { value: Array.from({ length: 12 }, () => new THREE.Vector4(9, 9, 9, 9)) },    // how far each glow reaches before a wall, in 16 directions
-  uGlowC: { value: new THREE.Color(1, .085, .030) },
+  uGlowC: { value: new THREE.Color(1, .085, .030) }, uGlowK: { value: Array.from({ length: 3 }, () => new THREE.Color(1, .085, .030)) },      // red, and what each of the three is right now
 };
 
 export const COMMON = /* glsl */`
 precision highp float; precision highp int;
-uniform float uTime, uExp, uGrain, uFogD, uVig, uAll, uEmis, uSat, uFade, uCaus; uniform int uOut; uniform vec3 uFogC, uLampP, uLampD, uLampC, uWaterC, uWaterA, uTint; uniform vec2 uLampA; uniform vec3 uRes; uniform vec4 uEye[2]; uniform vec4 uG, uFogH, uWater, uGlow[3], uWall[12]; uniform vec3 uGlowC;
+uniform float uTime, uExp, uGrain, uFogD, uVig, uAll, uEmis, uSat, uFade, uCaus; uniform int uOut; uniform vec3 uFogC, uLampP, uLampD, uLampC, uWaterC, uWaterA, uTint; uniform vec2 uLampA; uniform vec3 uRes; uniform vec4 uEye[2]; uniform vec4 uG, uFogH, uWater, uGlow[3], uWall[12]; uniform vec3 uGlowK[3];
 float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec3 aces(vec3 v){
   v = mat3(.59719,.07600,.02840, .35458,.90834,.13383, .04823,.01566,.83777) * v;
@@ -34,10 +34,10 @@ vec3 fogIt(vec3 c, vec3 P, vec3 cam){
   if (uFogH.z > 0.) { float a = cam.y - uFogH.x, b = P.y - uFogH.x, k = uFogH.y, t = (b - a) * k; f += uFogH.z * L * (abs(t) > 1e-3 ? (exp(-max(a, 0.) * k) - exp(-max(b, 0.) * k)) / t : exp(-max(a, 0.) * k)); }
   return mix(uFogC, c, exp(-f)); }
 float wallAt(int i, float a){ int k = int(a) & 15; return uWall[i * 4 + (k >> 2)][k & 3]; }
-vec3 glowAt(vec3 P, vec3 N, float wrap){                      // red light from anyone who is it
+vec3 glowAt(vec3 P, vec3 N, float wrap){                      // red light from anyone who is it, and whatever light a monster carries
   vec3 s = vec3(0.);
   for (int i = 0; i < 3; i++) { vec4 g = uGlow[i]; if (g.w <= 0.) continue; vec3 l = g.xyz - P; float d2 = dot(l, l); if (d2 > 42.) continue; l /= sqrt(d2 + 1e-4); float f = 1. - d2 / 42., nl = max((dot(N, l) + wrap) / (1. + wrap), 0.); if (nl <= 0.) continue;
-    float a = (atan(P.z - g.z, P.x - g.x) / 6.2831853 + 1.) * 16., k = fract(a), w = mix(wallAt(i, floor(a)), wallAt(i, floor(a) + 1.), k), h = length(P.xz - g.xz); s += uGlowC * g.w * nl * f * f / (d2 + .30) * smoothstep(w + .75, w + .25, h); }
+    float a = (atan(P.z - g.z, P.x - g.x) / 6.2831853 + 1.) * 16., k = fract(a), w = mix(wallAt(i, floor(a)), wallAt(i, floor(a) + 1.), k), h = length(P.xz - g.xz); s += uGlowK[i] * g.w * nl * f * f / (d2 + .30) * smoothstep(w + .75, w + .25, h); }
   return s; }
 vec4 finish(vec3 c){
   // along the edge of a thin shape a chip can guess a colour that is below nothing or without end, and one such pixel can put out a whole picture.
@@ -48,7 +48,7 @@ vec4 finish(vec3 c){
   c = toSRGB(c); float l = dot(c, vec3(.299, .587, .114)); c = mix(vec3(l), c, uSat);
   c += (hash(gl_FragCoord.xy + fract(uTime * 7.13) * 911.) - .5) * uGrain * (1.15 - l);
   // the comfort shade is a hole straight ahead, and the same hole for both eyes. their lenses are lopsided in opposite ways, so it is measured in directions, not across the picture
-  if (uVig > 0.) { bool R = gl_FragCoord.x > uRes.z; vec4 e = R ? uEye[1] : uEye[0]; float r = length((vec2(gl_FragCoord.x - (R ? uRes.z : 0.), gl_FragCoord.y) / uRes.xy * 2. - 1. + e.zw) / e.xy); c *= 1. - smoothstep(1.25 - uVig * .95, 1.5 - uVig * .95, r); }
+  if (uVig > .003) { bool R = gl_FragCoord.x > uRes.z; vec4 e = R ? uEye[1] : uEye[0]; float r = length((vec2(gl_FragCoord.x - (R ? uRes.z : 0.), gl_FragCoord.y) / uRes.xy * 2. - 1. + e.zw) / e.xy); c *= 1. - smoothstep(1.25 - uVig * .95, 1.5 - uVig * .95, r) * min(1., uVig * 7.); }
   return vec4(c * uFade, 1.); }
 `;
 
