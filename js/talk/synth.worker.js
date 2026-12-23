@@ -1,0 +1,28 @@
+// Off to one side, so the game never waits: turns any sentence into sound, in one of the cast's voices.
+import * as ort from '../../lib/ort/ort.js';
+import { G2P } from './g2p.js';
+import { unpack } from './unpack.js';
+const at = f => new URL(f, import.meta.url).href; let S = null, g = null, C = null; ort.env.wasm.numThreads = 1; ort.env.wasm.wasmPaths = { mjs: at('../../lib/ort/ort-wasm.js'), wasm: at('../../lib/ort/ort-wasm.wasm') };
+const grab = async f => { const r = await fetch(at('../../assets/synth/' + f)); if (!r.ok) throw new Error(f + ' ' + r.status); return r; };
+
+async function load() { const [a, b, c] = await Promise.all([grab('voice.bin').then(r => r.arrayBuffer()), grab('words.txt').then(r => r.text()), grab('cast.json').then(r => r.json())]); g = new G2P(b); C = c; S = await ort.InferenceSession.create(unpack(a), { executionProviders: ['wasm'], graphOptimizationLevel: 'all' }); const v = Object.keys(C.who); await speak('Right.', v[0]); const t = performance.now(), y = await speak('Right, I am here now.', v[1]); return (performance.now() - t) / 1000 / (y.length / C.rate); }
+async function speak(s, who) { const id = [1, 0], M = C.ids; for (const ch of g.line(s)) if (M[ch] !== undefined) id.push(M[ch], 0); id.push(2); const w = C.who[who], x = BigInt64Array.from(id, BigInt), r = await S.run({ input: new ort.Tensor('int64', x, [1, x.length]), input_lengths: new ort.Tensor('int64', BigInt64Array.of(BigInt(x.length)), [1]), scales: new ort.Tensor('float32', Float32Array.of(.4, w.slow || 1, .5), [3]), sid: new ort.Tensor('int64', BigInt64Array.of(BigInt(w.sid)), [1]) }); return mic(r.output.data, C.rate, w); }
+
+// ---------------------------------------------------------------- the same cheap headset the recordings went through
+function bq(x, b0, b1, b2, a0, a1, a2) { let x1 = 0, x2 = 0, y1 = 0, y2 = 0; b0 /= a0; b1 /= a0; b2 /= a0; a1 /= a0; a2 /= a0; for (let i = 0; i < x.length; i++) { const v = x[i], y = b0 * v + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = v; y2 = y1; y1 = y; x[i] = y; } }
+function pass(x, sr, f, Q, hi) { const w = 2 * Math.PI * f / sr, c = Math.cos(w), al = Math.sin(w) / (2 * Q), k = hi ? 1 + c : 1 - c; bq(x, k / 2, hi ? -k : k, k / 2, 1 + al, -2 * c, 1 - al); }
+function bell(x, sr, f, G, Q) { const A = 10 ** (G / 40), w = 2 * Math.PI * f / sr, al = Math.sin(w) / (2 * Q), c = Math.cos(w); bq(x, 1 + al * A, -2 * c, 1 - al * A, 1 + al / A, -2 * c, 1 - al / A); }
+function level(x) { const n = 440, R = []; for (let i = 0; i + n <= x.length; i += n) { let s = 0; for (let j = 0; j < n; j++) s += x[i + j] ** 2; R.push(s / n); } const m = Math.max(...R) * .18 ** 2, L = R.filter(r => r > m); return Math.sqrt(L.reduce((a, b) => a + b, 0) / (L.length || 1)) || 1; }
+// a whisper: keep the shape of the mouth, swap most of the buzz of the voice for breath
+function breathe(x, sr, keep) {
+  const N = Math.round(sr * .024), H = N >> 1, O = 22, y = new Float32Array(x.length + N), W = Float32Array.from({ length: N }, (_, i) => .5 - .5 * Math.cos(2 * Math.PI * i / N)), r = new Float64Array(O + 1), a = new Float64Array(O + 1), t = new Float64Array(O + 1); let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 1073741823 - 1;
+  for (let s = 0; s + N <= x.length; s += H) { for (let k = 0; k <= O; k++) { let v = 0; for (let i = k; i < N; i++) v += x[s + i] * W[i] * x[s + i - k] * W[i - k]; r[k] = v; } if (r[0] < 1e-7) continue; r[0] *= 1.0006; let e = r[0]; a.fill(0); a[0] = 1; for (let i = 1; i <= O; i++) { let v = r[i]; for (let j = 1; j < i; j++) v += a[j] * r[i - j]; const k = -v / e; t.set(a); for (let j = 1; j < i; j++) a[j] = t[j] + k * t[i - j]; a[i] = k; e *= 1 - k * k; }
+    const g = Math.sqrt(e / N * 2.6), h = new Float64Array(O); let p = 0; for (let i = -60; i < N; i++) { let v = rnd() * g * 1.73; for (let j = 1; j <= O; j++) v -= a[j] * h[(p - j + O * 2) % O]; h[p] = v; p = (p + 1) % O; if (i >= 0) y[s + i] += v * W[i]; } }
+  for (let i = 0; i < x.length; i++) x[i] = y[i] * (1 - keep) + x[i] * keep; pass(x, sr, 420, .7071, true); }
+const scale = (x, k) => { for (let i = 0; i < x.length; i++) x[i] *= k; };
+function mic(d, sr, w) {
+  const n = 220; let mx = 0; const E = []; for (let i = 0; i < d.length; i += n) { let s = 0; for (let j = i; j < Math.min(i + n, d.length); j++) s += d[j] ** 2; E.push(Math.sqrt(s / n)); mx = Math.max(mx, E.at(-1)); } let a = E.findIndex(e => e > mx * .03), b = E.length - 1; while (b > a && E[b] < mx * .03) b--; const x = Float32Array.from(d.subarray(Math.max(0, a * n - 330), Math.min(d.length, (b + 1) * n + 1000))); for (let i = 0; i < 110; i++) x[i] *= i / 110; for (let i = 0, m = Math.min(550, x.length); i < m; i++) x[x.length - 1 - i] *= i / m;
+  if (w.soft) breathe(x, sr, w.soft); pass(x, sr, 130, .7071, true); bell(x, sr, 300, -1.5, .8); bell(x, sr, 2800, 3.5, .8); for (const [f, G, Q] of w.eq || []) bell(x, sr, f, G, Q); scale(x, .2 / level(x)); const up = Math.exp(-1 / (sr * .003)), dn = Math.exp(-1 / (sr * .09)), pw = 1 / (w.soft ? 5 : 3) - 1; let v = 0; for (let i = 0; i < x.length; i++) { const e = Math.abs(x[i]); v = (e > v ? up : dn) * (v - e) + e; if (v > .16) x[i] *= (v / .16) ** pw; } scale(x, .15 / level(x)); const T = Math.tanh(1.05); for (let i = 0; i < x.length; i++) x[i] = Math.tanh(x[i] * 1.05) / T * .97; pass(x, sr, 7400, .5412, false); pass(x, sr, 7400, 1.3066, false); return x; }
+
+let line = Promise.resolve();
+onmessage = ({ data: m }) => { line = line.then(async () => { try { if (m.k === 'load') { const f = await load(); postMessage({ n: m.n, rate: C.rate, speed: f }); } else { const x = await speak(m.s, m.v); postMessage({ n: m.n, x }, [x.buffer]); } } catch (e) { postMessage({ n: m.n, err: String(e?.message || e) }); } }); };

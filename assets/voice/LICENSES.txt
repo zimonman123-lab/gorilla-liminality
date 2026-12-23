@@ -1,0 +1,22 @@
+The voices
+
+Recorded lines (assets/voice/*.mp3)
+  Spoken by Kokoro-82M, a speech model by hexgrad, Apache License 2.0
+  https://huggingface.co/hexgrad/Kokoro-82M
+  The lines were written for this game and then processed for it.
+
+Lines made while you play (assets/synth/voice.bin)
+  Piper voice "en_US-libritts_r-medium", 904 speakers, by the Piper project, model released under CC BY 4.0
+  https://github.com/rhasspy/piper
+  Trained on LibriTTS-R (Koizumi et al., 2023), CC BY 4.0, http://www.openslr.org/141/
+  Changed here: weights stored as 8-bit numbers, and the speakers replaced by nine blends of them.
+
+Pronunciation (assets/synth/words.txt)
+  From the CMU Pronouncing Dictionary, Copyright (C) 1993-2015 Carnegie Mellon University. All rights reserved.
+  Redistribution and use in source and binary forms, with or without modification, are permitted provided that
+  redistributions keep this notice. Shortened here to about 35,000 common words, in a compact spelling.
+  THIS SOFTWARE IS PROVIDED BY CARNEGIE MELLON UNIVERSITY "AS IS" AND ANY EXPRESSED OR IMPLIED WARRANTIES ARE DISCLAIMED.
+
+What runs the model (lib/ort)
+  ONNX Runtime Web 1.31.1, Copyright (c) Microsoft Corporation, MIT License
+  https://github.com/microsoft/onnxruntime

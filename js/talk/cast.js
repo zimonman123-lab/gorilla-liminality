@@ -1,0 +1,26 @@
+// Who is who. v: which recorded voice, r: how fast it is played (which also makes it higher or deeper), said: how the name sounds out loud.
+// own: things only this one says. the first is how it introduces itself. who: what it is like, for answers made up on the spot.
+export const CAST = {
+  'WET FLOOR': { v: 'puck', r: 1.09, said: 'Wet Floor', who: 'Clumsy, cheerful, always slipping over and proud of it. Named after the sign.', own: ['I\'m Wet Floor. Like the sign.', 'I slipped. It\'s my whole thing.', 'Caution. That\'s me.'] },
+  'CAMP 4': { v: 'puck', r: .98, said: 'Camp Four', who: 'An eager camper who lost camps one to three and treats every hallway like a hiking trail.', own: ['Camp Four. We lost the other three.', 'I put up a tent in the hall. It\'s gone now.', 'Every trail in here is a circle.'] },
+  'LOADING DOCK': { v: 'fenrir', r: .95, said: 'Loading Dock', who: 'A gruff warehouse worker, nine years into waiting for a delivery truck.', own: ['Loading Dock. I lift things.', 'I\'ve been waiting on a truck for nine years.', 'Break\'s over.'] },
+  'DOOR 9': { v: 'fenrir', r: 1.09, said: 'Door Nine', who: 'Suspicious and dramatic. Will not talk about Door Eight.', own: ['Door Nine. Don\'t ask about Door Eight.', 'I\'m always open.', 'Next time, knock.'] },
+  'HALLWAY': { v: 'michael', r: 1, said: 'Hallway', who: 'Easygoing, tells stories with no end, like a hallway.', own: ['I\'m Hallway. I go on a bit.', 'Long story. They\'re all long stories.', 'Keep left.'] },
+  'EXT 404': { v: 'michael', r: 1.12, said: 'Extension Four Oh Four', who: 'Talks like an office phone line that nobody ever answers. Puts people on hold.', own: ['Extension four oh four. Nobody ever picks up.', 'Please hold.', 'Your call is important to us.'] },
+  'NIGHT GUARD': { v: 'onyx', r: .97, said: 'Night Guard', who: 'A calm, tired security guard, eleven years into one night shift. Believes in the rules.', own: ['Night Guard. I work here. I think.', 'Eleven years on this shift. It\'s still night.', 'No running in the halls. Unless I\'m it.'] },
+  'LEVEL -1': { v: 'onyx', r: .88, said: 'Level Minus One', who: 'Very deep voice, very few words. Comes from the floor below whichever one you are on.', own: ['Level minus one. It\'s below the one you\'re on.', 'It\'s quieter where I\'m from.', 'There\'s always one more floor.'] },
+  'SUITE 100': { v: 'george', r: 1, said: 'Suite One Hundred', who: 'A very polite, very posh hotel guest who has been waiting for room service since nineteen ninety-four.', own: ['Suite One Hundred. Charmed.', 'I ordered room service in nineteen ninety-four.', 'One does not simply get tagged.'] },
+  'STAIRWELL B': { v: 'george', r: 1.1, said: 'Stairwell B', who: 'A fussy worrier, always in the shadow of Stairwell A.', own: ['Stairwell B. Stairwell A doesn\'t talk to me.', 'Mind the step.', 'I only go up.'] },
+  'VACANCY': { v: 'heart', r: 1, said: 'Vacancy', who: 'Warm and welcoming, like a motel host with a thousand empty rooms.', own: ['I\'m Vacancy. There\'s always room.', 'Plenty of space here. Too much, honestly.', 'Check out is at never.'] },
+  'LOST PET': { v: 'heart', r: 1.15, said: 'Lost Pet', who: 'Small, excitable and easily distracted. Has seen its own missing poster and is not worried.', own: ['Lost Pet. If found, please don\'t call.', 'I saw my own poster today.', 'Reward? What reward?'] },
+  'MUZAK': { v: 'bella', r: 1, said: 'Muzak', who: 'Loves elevator music, hums all the time, smooth and a bit smug.', own: ['I\'m Muzak. You\'ve heard me before.', 'This is my favorite song. It\'s the only song.', 'I\'ve had this tune in my head since the elevator.'] },
+  'CLOSED SUN': { v: 'bella', r: 1.1, said: 'Closed Sun', who: 'Bored shop assistant. For this one it is always Sunday and always closing time.', own: ['Closed Sun. As in, closed on Sunday.', 'It\'s always Sunday here.', 'Come back tomorrow.'] },
+  'DEEP END': { v: 'nicole', r: .98, said: 'Deep End', who: 'Whispers. Dreamy, loves the water, says unsettling things kindly.', own: ['Deep End. No diving.', 'It\'s so quiet under the water.', 'I can hold my breath for a very long time.'] },
+  'AFTER HOURS': { v: 'nicole', r: 1.07, said: 'After Hours', who: 'Whispers. Mischievous, only happy when everyone else has gone home.', own: ['After Hours. Everybody\'s gone home but us.', 'Shh. They think we\'re closed.', 'I like it better when it\'s empty.'] },
+  'ROOM 312': { v: 'emma', r: 1, said: 'Room Three Twelve', who: 'Dry, unimpressed, would like people to stop knocking on the wall.', own: ['Room three twelve. The one at the end.', 'Somebody keeps knocking on my wall.', 'Do not disturb. I mean it.'] },
+  'NO EXIT': { v: 'emma', r: 1.1, said: 'No Exit', who: 'Tells everybody they are going the wrong way, and is always right.', own: ['No Exit. It\'s more of a warning.', 'You\'re going the wrong way. Everybody is.', 'I did tell you.'] },
+};
+export const VOICES = ['puck', 'fenrir', 'michael', 'onyx', 'george', 'heart', 'bella', 'nicole', 'emma'];
+
+// somebody not in the cast still gets a voice, and always the same one
+export const cast = n => CAST[n] || (() => { let h = 7; for (const c of n) h = h * 31 + c.charCodeAt(0) >>> 0; return { v: VOICES[h % VOICES.length], r: .92 + (h >> 5) % 20 / 100, said: n, own: [], who: 'Friendly, a bit lost.' }; })();

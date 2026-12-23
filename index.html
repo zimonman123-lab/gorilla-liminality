@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gorilla Liminality</title>
+<meta name="claude:search" content="Gorilla tag in liminal spaces, for VR headsets, mouse and keyboard, touch and gamepad. Push off the floor with your arms, climb, swim and swing through endless yellow offices, tiled pools, a hotel atrium with no top or bottom, a closed indoor play place, an empty zoo enclosure and a forest that may not be outside. One gorilla is it. The other gorillas talk out loud, each in its own voice, and answer when you speak or type to them. Infection, tag or casual, alone or with friends who open the same page.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#14120e">
+<link rel="preload" href="assets/fonts/franklin-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/app.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
+</head>
+<body class="loading">
+<canvas id="view" aria-label="Game view"></canvas>
+
+<div id="hud" hidden><b id="hud-a"></b><span id="hud-b"></span></div>
+<div id="say" role="status"><b></b><span></span></div>
+<div id="hint" role="status"></div>
+<div id="dot" aria-hidden="true"><i></i><b></b></div>
+<div id="mine" role="status"><b></b><span></span></div>
+<form id="chat" autocomplete="off" hidden><label for="chat-i" id="chat-to">Say something</label><div><input id="chat-i" maxlength="160" autocomplete="off" enterkeyhint="send"><button type="submit">Say it</button></div></form>
+
+<div id="touch" hidden>
+  <button id="t-grab" type="button">Grab</button>
+  <button id="t-jump" type="button">Leap</button>
+  <button id="t-talk" type="button">Talk</button>
+  <button id="t-pause" type="button" aria-label="Pause"><i></i><i></i></button>
+  <div id="stick" aria-hidden="true"><i></i></div>
+</div>
+
+<main id="menu">
+  <section id="load">
+    <h1>Gorilla<br>Liminality</h1>
+    <p id="load-t">Loading</p>
+    <div id="bar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+  </section>
+  <section id="going" hidden>
+    <div class="floor"><i id="going-f"></i><div><h2 id="going-n"></h2><p id="going-t">Loading</p></div></div>
+    <div id="bar2" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+  </section>
+
+  <section id="title" hidden><div id="cl"><claude-people></claude-people><claude-comment></claude-comment><claude-share></claude-share></div><h1>Gorilla<br>Liminality</h1><p class="sub">Tag, in places that should not be this empty.</p><nav id="title-n"></nav><p id="vrnote" hidden></p><p id="who" aria-live="off"></p></section>
+  <section id="pause" class="sheet" hidden><h2>Paused</h2><nav id="pause-n"></nav></section>
+  <section id="maps" class="sheet" hidden><h2>Maps</h2><nav id="maps-n" class="lift"></nav></section>
+  <section id="game" class="sheet" hidden><h2>Game</h2><p id="game-p" hidden></p><nav id="game-n" class="opts"></nav><div id="rules"></div></section>
+  <section id="you" hidden><h2>You</h2><label id="name-l">Name<input id="name" maxlength="14" autocomplete="off" spellcheck="false" placeholder="You"></label><h3>Fur</h3><div id="furs" role="group" aria-label="Fur"></div><h3>Hat</h3><div id="hats" role="group" aria-label="Hat"></div><nav id="you-n"></nav></section>
+  <section id="friends" class="sheet" hidden><h2>Friends</h2><p id="fr-p"></p><form id="fr-f"><label>Your name<input id="fr-n" maxlength="14" autocomplete="off" spellcheck="false" placeholder="So they know it is you"></label><label>The word<input id="code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ANY WORD"></label><button type="submit">Join</button></form><p id="fr-s" role="status"></p><ul id="fr-l"></ul><nav id="friends-n"></nav></section>
+  <section id="mic" class="sheet" hidden><h2>They can hear you</h2><p id="mic-p"></p><nav id="mic-n"></nav></section>
+  <section id="opts" class="sheet" hidden><h2>Settings</h2><nav id="opts-n" class="opts"></nav></section>
+  <section id="how" class="sheet" hidden><h2>How to play</h2><div id="how-n"></div><nav id="how-b"></nav></section>
+  <section id="fatal" class="sheet" hidden><h2 id="fatal-h"></h2><p id="fatal-p"></p><nav id="fatal-n"></nav></section>
+</main>
+
+<div id="vron" hidden><p>Playing in the headset</p><button id="vr-stop" type="button">Leave VR</button></div>
+<noscript><p style="padding:20vh 8vw;font:20px sans-serif">This game needs JavaScript.</p></noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
